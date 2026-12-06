@@ -254,12 +254,23 @@ test('RED proof: catches startup timeout and application crash while cleaning up
 test('RED proof: enforces concurrent lock conflict on live PID and recovers stale lock from dead PID', async () => {
   await withTmpEnv(async ({ appDir, lockDir, evidenceDir }) => {
     // 1. Acquire lock owned by current live process -> second concurrent run MUST fail fast with LOCK_CONFLICT
+    const markerFile = path.join(evidenceDir, 'should-not-exist.txt');
     const { lockPath } = await acquireTargetLock({ lockDir, target: 'macos', runId: 'active-run-1' });
     try {
       await assert.rejects(
-        () => runRuntimeVerification({ appDir, target: 'macos', lockDir, evidenceDir }),
+        () =>
+          runRuntimeVerification({
+            appDir,
+            target: 'macos',
+            lockDir,
+            evidenceDir,
+            requireScreenshots: 0,
+            requireIsolation: false,
+            customCommand: ['node', '-e', `require('fs').writeFileSync(${JSON.stringify(markerFile)}, 'ran')`],
+          }),
         (e) => e instanceof RuntimeSafetyError && e.code === 'LOCK_CONFLICT',
       );
+      assert.equal(await exists(markerFile), false, 'Locked command must never execute');
     } finally {
       await releaseOwnedLock({ lockPath, runId: 'active-run-1' });
     }
