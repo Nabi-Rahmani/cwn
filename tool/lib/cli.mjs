@@ -63,6 +63,11 @@ async function readVersion(sourceRoot) {
   return (await readFile(path.join(sourceRoot, 'VERSION'), 'utf8')).trim();
 }
 
+function canonicalFsPath(p) {
+  const resolved = typeof realpathSync.native === 'function' ? realpathSync.native(p) : realpathSync(p);
+  return process.platform === 'win32' ? resolved.toLowerCase() : resolved;
+}
+
 export function readGitCommit(sourceRoot) {
   try {
     if (!existsSync(path.join(sourceRoot, '.git'))) {
@@ -72,7 +77,7 @@ export function readGitCommit(sourceRoot) {
       stdio: ['ignore', 'pipe', 'ignore'],
       encoding: 'utf8',
     }).trim();
-    if (!topLevel || realpathSync(topLevel) !== realpathSync(sourceRoot)) {
+    if (!topLevel || canonicalFsPath(topLevel) !== canonicalFsPath(sourceRoot)) {
       return null;
     }
     return execFileSync('git', ['-C', sourceRoot, 'rev-parse', '--short', 'HEAD'], {
