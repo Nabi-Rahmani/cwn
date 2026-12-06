@@ -13,11 +13,17 @@ CWN CLI complements **Claude Code**, **Codex CLI**, **Gemini / Antigravity**, an
 ### 1. Install the CLI *(writes zero AI configs during npm install)*
 
 ```bash
-# From npm (once published under @codewithnabi/cwn):
-npm install -g @codewithnabi/cwn
+# Option 1 — From a verified GitHub Release tarball (available now):
+curl -fsSLO https://github.com/Nabi-Rahmani/cwn/releases/download/v1.5.1/codewithnabi-cwn-1.5.1.tgz
+curl -fsSLO https://github.com/Nabi-Rahmani/cwn/releases/download/v1.5.1/SHA256SUMS.txt
+shasum -a 256 -c SHA256SUMS.txt   # Linux: sha256sum -c SHA256SUMS.txt
+npm install -g ./codewithnabi-cwn-1.5.1.tgz
 
-# Or directly from a tagged GitHub release (once published):
-npm install -g github:Nabi-Rahmani/cwn#v1.5.0
+# Option 2 — Directly from the tagged GitHub repository:
+npm install -g github:Nabi-Rahmani/cwn#v1.5.1
+
+# Option 3 — From npm (once published under @codewithnabi/cwn):
+npm install -g @codewithnabi/cwn
 ```
 
 Verify the installed executable:
@@ -121,9 +127,11 @@ cwn uninstall --tool all --scope global
 
 | OS / Shell | CLI Commands (`init`, `install`, `update`, `doctor`, `check`, `review`, `rollback`, `uninstall`) | Verification Status |
 |---|---|---|
-| **macOS** (`zsh` / `bash`) | Supported | **Verified locally** (clean-room `npm pack`, spaces & Unicode paths, non-admin install) |
-| **Linux** (`bash` / `sh`) | Supported | Configured in GitHub Actions `ubuntu-latest` CI matrix (`PENDING_CI_MATRIX` until pushed) |
-| **Windows** (PowerShell / CMD) | Supported (`shell: true`, `where`, POSIX receipt paths, zero `bash` requirement) | Configured in GitHub Actions `windows-latest` CI matrix (`PENDING_CI_MATRIX` until pushed) |
+| **macOS** (`zsh` / `bash`) | Supported | **Verified** (`macos-latest` GitHub Actions CI — Node `20` & `22` + local clean-room `npm pack`, spaces & Unicode paths, non-admin install) |
+| **Linux** (`bash` / `sh`) | Supported | **Verified** (`ubuntu-latest` GitHub Actions CI — Node `20` & `22`, clean-room `npm pack`, spaces & Unicode paths, tarball allowlist audit) |
+| **Windows** (PowerShell / CMD) | Supported (`shell: true`, `where`, POSIX receipt paths, zero `bash` requirement) | **Verified** (`windows-latest` GitHub Actions CI — Node `20` & `22`, clean-room `npm pack`, spaces & Unicode paths, tarball allowlist audit) |
+
+> **CLI vs. Flutter Runtime Scope:** Passing all 6 GitHub Actions CI jobs verifies **CWN CLI portability** on macOS, Linux, and Windows. Native **Windows Desktop Flutter application runtime automation** still requires separate Windows Flutter host verification (see matrix below).
 
 ### 2. Flutter Runtime & Performance Verification Platform Matrix
 

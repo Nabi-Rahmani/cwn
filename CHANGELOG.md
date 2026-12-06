@@ -3,6 +3,15 @@
 All notable changes to the CodeWithNabi Engineering System are documented here.
 Format follows Keep a Changelog and Semantic Versioning.
 
+## [1.5.1] - 2026-12-06
+
+### Fixed
+- **Strict Repository Boundary in `readGitCommit()` (`tool/lib/cli.mjs`):** Guarded `readGitCommit(sourceRoot)` to require an explicit `sourceRoot/.git` entry and matching canonical `git rev-parse --show-toplevel`, preventing globally installed npm packages under parent git prefixes (such as `/opt/homebrew/lib/node_modules/@codewithnabi/cwn` under `/opt/homebrew/.git`) from recording an unrelated parent repository's commit SHA in `engineering-system-receipt.json`. Added red-green regression test coverage in `tests/installer.test.mjs`.
+- **Cross-Platform CI Portability (`package.json`, `tests/runtime_runner.test.mjs`, `.github/workflows/ci.yml`):** Switched `npm test` from shell-glob `node --test tests/*.test.mjs` to native `node --test` (fixing Windows + Node 20), supplied `customCommand` + locked-execution assertion on the lock-conflict test for Linux/Windows hosts, eliminated a fast-runner SIGTERM startup race by awaiting `macos.lock`, `.cwn-disposable-runtime`, and `.child-ready`, and piped `npm pack --dry-run --json` cleanly into Node in CI.
+
+### Changed
+- **Updated Compatibility Documentation (`README.md`, `CHANGELOG.md`):** Updated CLI OS compatibility matrix to reflect verified **6/6 GitHub Actions CI passes** across `macos-latest`, `ubuntu-latest`, and `windows-latest` (Node `20` & `22`), while preserving the explicit distinction that native Windows Desktop Flutter application runtime verification remains `UNVERIFIED`.
+
 ## [1.5.0] - 2026-12-06
 
 ### Added

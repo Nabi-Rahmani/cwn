@@ -31,7 +31,7 @@ const REVIEW_GATE_VERSION = (() => {
   try {
     return readFileSync(path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', 'VERSION'), 'utf8').trim();
   } catch {
-    return '1.5.0';
+    return '1.5.1';
   }
 })();
 

@@ -1,6 +1,6 @@
 {
   "name": "@codewithnabi/cwn",
-  "version": "1.5.0",
+  "version": "1.5.1",
   "description": "CWN CLI — AI-assisted Flutter & Dart engineering infrastructure (architecture guardrails, runtime verification, performance benchmarking, and risk-based review gates) for Claude Code, Codex, Gemini, and OpenCode.",
   "license": "MIT",
   "author": "Nabi Rahmani",

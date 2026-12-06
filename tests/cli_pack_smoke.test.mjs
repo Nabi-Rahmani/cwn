@@ -97,7 +97,7 @@ test('clean-room npm pack: zero postinstall side effects, tarball hygiene, space
     // 3. Verify --version, --help, and subcommand --help from installed package (zero reference to REPO_ROOT!)
     const ver = runBin(cwnBin, ['--version'], { cwd: projectDir, env: cleanEnv });
     assert.equal(ver.status, 0, ver.stderr);
-    assert.equal(ver.stdout.trim(), '1.5.0');
+    assert.equal(ver.stdout.trim(), '1.5.1');
 
     const help = runBin(cwnBin, ['--help'], { cwd: projectDir, env: cleanEnv });
     assert.equal(help.status, 0, help.stderr);
@@ -159,8 +159,12 @@ test('clean-room npm pack: zero postinstall side effects, tarball hygiene, space
     assert.equal(docRes.status, 0, docRes.stderr);
     const docJson = JSON.parse(docRes.stdout);
     assert.equal(docJson.ok, true);
-    assert.equal(docJson.installedVersion, '1.5.0');
+    assert.equal(docJson.installedVersion, '1.5.1');
     assert.equal(docJson.upstreamActVersion, null);
+    const projectReceipt = JSON.parse(
+      await readFile(path.join(projectDir, '.codewithnabi', 'engineering-system-receipt.json'), 'utf8'),
+    );
+    assert.equal(projectReceipt.sourceCommit, null, 'Packed npm tarball install must not inherit any parent git SHA');
 
     const updRes = runBin(
       cwnBin,

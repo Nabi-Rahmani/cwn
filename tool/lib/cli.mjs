@@ -13,7 +13,7 @@
  */
 
 import { execFileSync } from 'node:child_process';
-import { realpathSync } from 'node:fs';
+import { existsSync, realpathSync } from 'node:fs';
 import { readFile, readdir, rm } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
@@ -63,8 +63,18 @@ async function readVersion(sourceRoot) {
   return (await readFile(path.join(sourceRoot, 'VERSION'), 'utf8')).trim();
 }
 
-function readGitCommit(sourceRoot) {
+export function readGitCommit(sourceRoot) {
   try {
+    if (!existsSync(path.join(sourceRoot, '.git'))) {
+      return null;
+    }
+    const topLevel = execFileSync('git', ['-C', sourceRoot, 'rev-parse', '--show-toplevel'], {
+      stdio: ['ignore', 'pipe', 'ignore'],
+      encoding: 'utf8',
+    }).trim();
+    if (!topLevel || realpathSync(topLevel) !== realpathSync(sourceRoot)) {
+      return null;
+    }
     return execFileSync('git', ['-C', sourceRoot, 'rev-parse', '--short', 'HEAD'], {
       stdio: ['ignore', 'pipe', 'ignore'],
       encoding: 'utf8',

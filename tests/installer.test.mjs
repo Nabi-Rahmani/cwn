@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import {
   cp,
   lstat,
@@ -16,6 +17,7 @@ import test from 'node:test';
 import {
   ConflictError,
   REPO_ROOT,
+  readGitCommit,
   runDoctor,
   runInstall,
   runUninstall,
@@ -97,20 +99,20 @@ test('multi-provider project install preserves identical standards across claude
       path.join(projectRoot, '.claude', 'agents', 'riverpod-expert.md'),
       'utf8',
     );
-    assert.ok(claudeSample.includes('CWN-MANAGED: codewithnabi-engineering-system v1.5.0'));
+    assert.ok(claudeSample.includes('CWN-MANAGED: codewithnabi-engineering-system v1.5.1'));
 
     const ocSample = await readFile(
       path.join(projectRoot, '.opencode', 'agents', 'riverpod-expert.md'),
       'utf8',
     );
     assert.ok(ocSample.includes('mode: subagent'));
-    assert.ok(ocSample.includes('CWN-MANAGED: codewithnabi-engineering-system v1.5.0'));
+    assert.ok(ocSample.includes('CWN-MANAGED: codewithnabi-engineering-system v1.5.1'));
 
     const codexSample = await readFile(
       path.join(projectRoot, '.codex', 'agents', 'riverpod-expert.toml'),
       'utf8',
     );
-    assert.ok(codexSample.includes('# CWN-GENERATED: codewithnabi-engineering-system v1.5.0'));
+    assert.ok(codexSample.includes('# CWN-GENERATED: codewithnabi-engineering-system v1.5.1'));
     assert.ok(codexSample.includes('name = "riverpod-expert"'));
     assert.ok(codexSample.includes('developer_instructions = """'));
 
@@ -146,7 +148,7 @@ test('multi-provider project install preserves identical standards across claude
     // Doctor reports healthy
     const doc = await runDoctor({ scope: 'project', projectRoot, homeDir });
     assert.equal(doc.ok, true);
-    assert.equal(doc.installedVersion, '1.5.0');
+    assert.equal(doc.installedVersion, '1.5.1');
     assert.equal(doc.brokenSymlinks.length, 0);
     assert.equal(doc.modifiedManaged.length, 0);
     assert.equal(doc.missingManaged.length, 0);
@@ -264,7 +266,7 @@ test('versioned update upgrades managed files and rollback restores previous ver
     );
     assert.ok(upgradedContent.includes('v1.6.0 marker'));
 
-    // Rollback to v1.5.0
+    // Rollback to v1.5.1
     await restoreSnapshot({
       backupsDir: backupsDirFor({ scope: 'project', projectRoot, homeDir }),
       snapshotId: updated.snapshotId,
@@ -277,7 +279,7 @@ test('versioned update upgrades managed files and rollback restores previous ver
     );
     assert.equal(revertedContent.includes('v1.6.0 marker'), false);
     const doc = await runDoctor({ sourceRoot: REPO_ROOT, scope: 'project', projectRoot, homeDir });
-    assert.equal(doc.installedVersion, '1.5.0');
+    assert.equal(doc.installedVersion, '1.5.1');
     assert.equal(doc.ok, true);
   });
 });
@@ -376,4 +378,37 @@ test('global scope install isolates into --home, respects ACT coexistence, and p
     assert.throws(() => assertNotActProtectedPath('.claude/skills/act-implement/SKILL.md'));
     assert.throws(() => assertNotActProtectedPath('.agentic-coding-toolkit/VERSION'));
   });
+});
+
+test('readGitCommit ignores unrelated parent git repositories (e.g., Homebrew prefix) and only reports own repo HEAD', async () => {
+  const root = await mkdtemp(path.join(os.tmpdir(), 'cwn-git-detect-test-'));
+  const parentRepo = path.join(root, 'fake-homebrew');
+  const nestedPkg = path.join(parentRepo, 'lib', 'node_modules', '@codewithnabi', 'cwn');
+  const outsideNonGit = path.join(root, 'standalone-non-git');
+  await mkdir(nestedPkg, { recursive: true });
+  await mkdir(outsideNonGit, { recursive: true });
+
+  try {
+    execFileSync('git', ['init', '-b', 'main'], { cwd: parentRepo, stdio: 'ignore' });
+    execFileSync('git', ['config', 'user.email', 'test@example.com'], { cwd: parentRepo, stdio: 'ignore' });
+    execFileSync('git', ['config', 'user.name', 'Test User'], { cwd: parentRepo, stdio: 'ignore' });
+    await writeFile(path.join(parentRepo, 'README.md'), 'parent repo\n');
+    execFileSync('git', ['add', 'README.md'], { cwd: parentRepo, stdio: 'ignore' });
+    execFileSync('git', ['commit', '-m', 'init parent'], { cwd: parentRepo, stdio: 'ignore' });
+
+    const parentSha = readGitCommit(parentRepo);
+    assert.match(parentSha ?? '', /^[0-9a-f]{7,}$/, 'Expected short commit SHA for actual git repo root');
+    assert.equal(
+      readGitCommit(nestedPkg),
+      null,
+      'Non-git subdirectory inside an unrelated parent git repo MUST return null (never leak parent repo HEAD)',
+    );
+    assert.equal(
+      readGitCommit(outsideNonGit),
+      null,
+      'Standalone non-git directory outside any git repo MUST return null',
+    );
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
 });
