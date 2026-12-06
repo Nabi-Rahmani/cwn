@@ -29,8 +29,14 @@ jobs:
           node-version: 22
           registry-url: https://registry.npmjs.org
 
-      - name: Validate & Test
+      - name: Install devDependencies, Typecheck, Build, Validate & Test
         run: |
+          npm ci
+          npm run typecheck
+          npm run build
+          if git ls-files --error-unmatch dist/bin/cwn.js >/dev/null 2>&1; then
+            git diff --exit-code -- dist/
+          fi
           npm run validate
           npm test
 

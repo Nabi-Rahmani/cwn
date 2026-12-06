@@ -1,5 +1,9 @@
 * text=auto eol=lf
+*.ts text eol=lf
+*.js text eol=lf
 *.mjs text eol=lf
+*.d.ts text eol=lf
+*.js.map text eol=lf
 *.sh text eol=lf
 *.md text eol=lf
 *.json text eol=lf

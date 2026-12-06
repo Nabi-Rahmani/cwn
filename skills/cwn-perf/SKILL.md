@@ -5,7 +5,7 @@ description: "Run reproducible, profile/release-mode Flutter, Riverpod, Drift, P
 
 # CWN Performance Benchmarking
 
-Measure application efficiency deterministically via `tool/run_perf_bench.sh` (reusing `tool/lib/runtime-runner.mjs` safety preflight, isolation, locking, and Darwin `caffeinate`). Enforces `standards/performance-benchmarking.md` and pairs with `agents/performance-engineer.md`.
+Measure application efficiency deterministically via `tool/run_perf_bench.sh` (reusing `src/runtime/runner.ts` safety preflight, isolation, locking, and Darwin `caffeinate`). Enforces `standards/performance-benchmarking.md` and pairs with `agents/performance-engineer.md`.
 
 ## When to Use
 - Before and after performance optimizations (proving measurable improvement, never guessing).

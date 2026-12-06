@@ -3,6 +3,23 @@
 All notable changes to the CodeWithNabi Engineering System are documented here.
 Format follows Keep a Changelog and Semantic Versioning.
 
+## [1.6.0] - 2026-12-06
+
+### Changed
+- **Full Strict TypeScript Migration (`src/` -> `dist/`):** Migrated all 14 JavaScript production modules (`bin/cwn.mjs`, `adapters/registry.mjs`, `tool/lib/*.mjs`) and all 8 automated test suites to strict TypeScript (`ES2022`, `NodeNext`, `strict`, `noUncheckedIndexedAccess`, `exactOptionalPropertyTypes`, `noImplicitOverride`, `noFallthroughCasesInSwitch`, `useUnknownInCatchVariables`, `verbatimModuleSyntax`, `isolatedModules`, `noEmitOnError`) with **zero runtime dependencies** (`devDependencies` only `typescript` + `@types/node` pinned to Node 20 LTS), **zero `any`**, **zero `@ts-ignore`/`@ts-expect-error`**, **zero unsafe bypass `as` assertions**, and **zero circular dependencies**.
+- **Domain Contracts & Runtime Schema Validation (`src/core/contracts.ts`, `src/core/errors.ts`, `src/core/validators.ts`):** Introduced immutable domain contracts, discriminated unions, structured typed errors (`CwnError`, `ValidationError`, `ConflictError`, `RuntimeSafetyError`), and zero-dependency runtime schema validators across external JSON and CLI boundaries (manifests, receipts, snapshots, project config, lockfiles, disposable storage markers, isolation confirmations, performance bundles/policies, review evidence, and CLI flags).
+- **Option B Reproducible Distribution & Source Maps:** Compiled `dist/` artifacts (`.js`, `.d.ts`, and relative `.js.map` source maps with `inlineSources: false` — zero `sourcesContent` or private paths) are gitignored in the private canonical repository and reproducibly shipped in release tarballs and tagged public GitHub exports with zero `prepare`/`postinstall` scripts so end-user installs never require TypeScript.
+- **Preserved Backward Compatibility:** All 12 `cwn` commands, flags, exit codes, JSON outputs, receipt/snapshot schemas, legacy `./tool/*.sh` wrappers, canonical assets, and all 48 existing regression tests remain preserved without breaking changes.
+
+### Fixed
+- **Prototype-Safe Command Registry (`src/bin/cwn.ts`):** Replaced plain-object command lookup with an exhaustive `ReadonlyMap` registry and lazy in-process dynamic imports, rejecting `cwn constructor` / `toString` / `__proto__` cleanly with exit code `1`.
+- **Strict CLI Numeric & Required-Flag Validation (`src/architecture/checker.ts`, `src/installer/project-init.ts`, `src/perf/runner.ts`, `src/review/gate.ts`):** Rejected missing/non-numeric/non-positive `--max-lines`, `--runs`, invalid `--escalate-tier`, and missing `--schema`/`--queries` cleanly with structured validation errors instead of `NaN`, writing `maxLines: null`, or leaking raw Node `ERR_INVALID_ARG_TYPE`.
+- **Receipt & Snapshot Runtime Schema Validation (`src/installer/receipt.ts`):** `readReceipt()` and `restoreSnapshot()` now validate parsed JSON structure before mutation or restoration, rejecting malformed `entries` or `backedUp` fields with `ValidationError`.
+- **Cross-Version Test Runner (`scripts/run-tests.mjs`):** Enumerates compiled `dist-test/tests/*.test.js` explicitly for portable `node --test` execution across Node 20, 22, and 26 on macOS, Linux, and Windows.
+
+### Added
+- **Contract, Validator, Defect-Regression & Static-Hygiene Suite (`tests/contracts_and_validators.test.ts`):** Added 9 new strict TypeScript tests (bringing total suite from `48` to `57` passing tests) proving all 5 pre-migration defects GREEN, validating runtime schemas, enforcing zero circular dependencies, zero `any`/`@ts-ignore`, and clean relative `.js.map` source maps.
+
 ## [1.5.1] - 2026-12-06
 
 ### Fixed
