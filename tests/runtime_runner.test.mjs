@@ -320,19 +320,29 @@ test(
         '0',
         '--no-require-isolation',
         '--custom-command',
-        JSON.stringify(['node', '-e', 'console.log("RUNNING"); setInterval(() => {}, 1000);']),
+        JSON.stringify([
+          'node',
+          '-e',
+          'require("fs").writeFileSync(require("path").join(process.env.CWN_DATA_DIR, ".child-ready"), "ok"); console.log("RUNNING"); setInterval(() => {}, 1000);',
+        ]),
       ],
       { stdio: ['ignore', 'pipe', 'pipe'] },
     );
 
-    // Wait briefly until lockfile & disposable marker exist, then send SIGTERM
+    // Wait deterministically until lockfile, disposable marker, and child readiness all exist before SIGTERM
     const lockFile = path.join(lockDir, 'macos.lock');
+    const markerPath = path.join(dataDir, '.cwn-disposable-runtime');
+    const childReadyPath = path.join(dataDir, '.child-ready');
     const deadline = Date.now() + 5000;
-    while (!(await exists(lockFile)) && Date.now() < deadline) {
-      await new Promise((r) => setTimeout(r, 50));
+    while (
+      (!(await exists(lockFile)) || !(await exists(markerPath)) || !(await exists(childReadyPath))) &&
+      Date.now() < deadline
+    ) {
+      await new Promise((r) => setTimeout(r, 25));
     }
     assert.equal(await exists(lockFile), true, 'Expected active lock before SIGTERM');
-    assert.equal(await exists(dataDir), true, 'Expected disposable data dir before SIGTERM');
+    assert.equal(await exists(markerPath), true, 'Expected disposable data dir & ownership marker before SIGTERM');
+    assert.equal(await exists(childReadyPath), true, 'Expected child process to be running before SIGTERM');
 
     proc.kill('SIGTERM');
     const exitCode = await new Promise((resolve) => proc.on('close', (code) => resolve(code)));
