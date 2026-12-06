@@ -1,4 +1,4 @@
 #!/usr/bin/env bash
 set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-exec node "$SCRIPT_DIR/lib/cli.mjs" doctor "$@"
+exec node "$SCRIPT_DIR/../dist/installer/engine.js" doctor "$@"

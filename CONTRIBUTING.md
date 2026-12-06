@@ -10,15 +10,18 @@ Thank you for contributing to **CWN CLI** (`@codewithnabi/cwn`)!
 
 ## Repository Structure
 
-- `bin/cwn.mjs` — Unified cross-platform CLI entrypoint
-- `tool/lib/` — Installer, receipt/snapshot manager, validator, architecture guardrail, runtime verifier, performance analyzer/runner, and automated review gate
+- `src/bin/cwn.ts` — Unified prototype-safe CLI dispatcher (compiled to `dist/bin/cwn.js`)
+- `src/{core,adapters,installer,architecture,runtime,perf,review}/` — Strictly typed TypeScript modules (zero `any`, zero `@ts-ignore`, zero circular dependencies, zero runtime dependencies)
 - `standards/` — Single source of truth for canonical engineering rules (never duplicated across agents)
 - `agents/`, `skills/`, `references/`, `templates/`, `adapters/` — Provider-independent assets rendered for Claude Code, Codex, OpenCode, and Gemini
-- `tests/` — Automated `node:test` verification suite (including clean-room `npm pack` smoke tests)
+- `tests/` — Strictly typed TypeScript `node:test` verification suite (`*.test.ts`, including contract/validator, defect regression, and clean-room `npm pack` smoke tests)
 
 ## Required Local Checks Before Opening a Pull Request
 
 ```bash
+npm ci
+npm run typecheck
+npm run build
 npm run validate
 npm test
 npm pack --dry-run
@@ -28,5 +31,5 @@ npm pack --dry-run
 
 1. **Single Source of Truth:** Put canonical rules in `standards/` and link them from `agents/` or `skills/`; keep specialist agents concise and provider-independent (no hardcoded model names).
 2. **Original & Open-Source Safe:** Never commit private project names, personal absolute paths, real secrets, or third-party proprietary code/prompts. Keep private denylist terms in gitignored `config/denylist.local.txt`.
-3. **Cross-Platform CLI Portability:** All CLI commands in `bin/` and `tool/lib/` must work natively on macOS, Linux, and Windows without assuming `bash` or POSIX-only binaries.
+3. **Cross-Platform CLI Portability & Strict Type Safety:** All CLI modules under `src/` must compile cleanly under strict `tsconfig.json` (zero `any`, zero `@ts-ignore`, zero unsafe bypass assertions, zero runtime npm dependencies) and work natively on macOS, Linux, and Windows without assuming `bash` or POSIX-only binaries.
 4. **Honest Verification & Red-Green Proof:** Bug fixes and new guardrails must include deterministic red-green regression tests in `tests/`.
