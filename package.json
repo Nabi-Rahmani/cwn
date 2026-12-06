@@ -1,0 +1,59 @@
+{
+  "name": "@codewithnabi/cwn",
+  "version": "1.5.0",
+  "description": "CWN CLI — AI-assisted Flutter & Dart engineering infrastructure (architecture guardrails, runtime verification, performance benchmarking, and risk-based review gates) for Claude Code, Codex, Gemini, and OpenCode.",
+  "license": "MIT",
+  "author": "Nabi Rahmani",
+  "type": "module",
+  "private": false,
+  "homepage": "https://github.com/Nabi-Rahmani/cwn#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Nabi-Rahmani/cwn.git"
+  },
+  "bugs": {
+    "url": "https://github.com/Nabi-Rahmani/cwn/issues"
+  },
+  "keywords": [
+    "flutter",
+    "dart",
+    "riverpod",
+    "drift",
+    "supabase",
+    "cli",
+    "clean-architecture",
+    "code-review",
+    "performance",
+    "claude-code",
+    "codex",
+    "opencode",
+    "gemini"
+  ],
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "bin": {
+    "cwn": "./bin/cwn.mjs"
+  },
+  "files": [
+    "bin/",
+    "tool/lib/",
+    "adapters/",
+    "agents/",
+    "skills/",
+    "standards/",
+    "references/",
+    "templates/",
+    "config/manifest.json",
+    "VERSION",
+    "README.md",
+    "CHANGELOG.md",
+    "LICENSE",
+    "SECURITY.md"
+  ],
+  "scripts": {
+    "validate": "node ./tool/lib/validate.mjs",
+    "test": "node --test tests/*.test.mjs",
+    "doctor": "node ./bin/cwn.mjs doctor"
+  }
+}

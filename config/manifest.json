@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "system": "codewithnabi-engineering-system",
+  "version": "1.5.0",
+  "standards": [
+    "standards/architecture.md",
+    "standards/coding.md",
+    "standards/security.md",
+    "standards/testing.md",
+    "standards/definition-of-done.md",
+    "standards/approval-gates.md",
+    "standards/runtime-verification.md",
+    "standards/performance-benchmarking.md",
+    "standards/automated-review-gates.md"
+  ],
+  "agents": [
+    "analytics-architect",
+    "ci-cd-guidelines",
+    "dependency-review",
+    "drift-expert",
+    "error-handling-expert",
+    "flutter-architect",
+    "frontend-architect",
+    "monetization-expert",
+    "performance-engineer",
+    "refactoring-expert",
+    "riverpod-expert",
+    "security-engineer",
+    "supabase-flutter",
+    "system-architect",
+    "tech-stack-researcher",
+    "technical-writer",
+    "testing-expert"
+  ],
+  "skills": [
+    "cwn-grill",
+    "cwn-runtime",
+    "cwn-perf",
+    "cwn-verify",
+    "cwn-evidence",
+    "cwn-review",
+    "cwn-release",
+    "cwn-retro",
+    "cwn-guardrails"
+  ],
+  "references": [
+    "references/flutter/architecture-examples.md",
+    "references/flutter/performance-patterns.md",
+    "references/flutter/performance-benchmarking.md",
+    "references/flutter/runtime-verification.md",
+    "references/riverpod/patterns.md",
+    "references/drift/migration-and-backup.md",
+    "references/supabase/contract-testing.md"
+  ],
+  "templates": [
+    "templates/project-agents-md.md",
+    "templates/project-context.md",
+    "templates/specification.md",
+    "templates/work-item.md",
+    "templates/verification-report.md",
+    "templates/runtime-verification-report.md",
+    "templates/pull-request-evidence.md",
+    "templates/adr.md",
+    "templates/retrospective.md"
+  ],
+  "adapters": [
+    "claude",
+    "codex",
+    "opencode",
+    "gemini"
+  ]
+}

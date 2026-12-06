@@ -1,0 +1,286 @@
+/**
+ * SHA-256 ownership receipt, conflict safety, backup snapshots, and atomic rollback.
+ * Zero external dependencies.
+ */
+
+import { createHash, randomUUID } from 'node:crypto';
+import {
+  lstat,
+  mkdir,
+  readFile,
+  readdir,
+  rename,
+  rm,
+  rmdir,
+  stat,
+  writeFile,
+} from 'node:fs/promises';
+import path from 'node:path';
+
+export const RECEIPT_SCHEMA_VERSION = 1;
+export const SYSTEM_NAME = 'codewithnabi-engineering-system';
+
+export function sha256(content) {
+  return createHash('sha256').update(content).digest('hex');
+}
+
+export async function lstatOrNull(target) {
+  try {
+    return await lstat(target);
+  } catch (error) {
+    if (error.code === 'ENOENT') return null;
+    throw error;
+  }
+}
+
+export async function statOrNull(target) {
+  try {
+    return await stat(target);
+  } catch (error) {
+    if (error.code === 'ENOENT') return null;
+    throw error;
+  }
+}
+
+export function normalizedRelative(base, target) {
+  const rel = path.relative(base, target);
+  if (
+    !rel ||
+    rel === '.' ||
+    rel === '..' ||
+    rel.startsWith(`..${path.sep}`) ||
+    path.isAbsolute(rel)
+  ) {
+    throw new Error(`Target path escapes installation root: ${target}`);
+  }
+  return rel.split(path.sep).join('/');
+}
+
+export function resolveSafePath(base, relativePath) {
+  if (typeof relativePath !== 'string' || !relativePath || path.isAbsolute(relativePath)) {
+    throw new Error(`Invalid relative path in receipt/snapshot: ${String(relativePath)}`);
+  }
+  const resolved = path.resolve(base, relativePath);
+  normalizedRelative(base, resolved);
+  return resolved;
+}
+
+export function stateDirFor({ scope, projectRoot, homeDir }) {
+  return scope === 'project'
+    ? path.join(projectRoot, '.codewithnabi')
+    : path.join(homeDir, '.config', 'codewithnabi');
+}
+
+export function receiptPathFor({ scope, projectRoot, homeDir }) {
+  return path.join(stateDirFor({ scope, projectRoot, homeDir }), 'engineering-system-receipt.json');
+}
+
+export function backupsDirFor({ scope, projectRoot, homeDir }) {
+  return path.join(stateDirFor({ scope, projectRoot, homeDir }), 'backups');
+}
+
+export async function readReceipt(receiptPath) {
+  const st = await lstatOrNull(receiptPath);
+  if (!st) return null;
+  if (st.isSymbolicLink() || !st.isFile()) {
+    throw new Error(`Receipt path must be a regular file: ${receiptPath}`);
+  }
+  const parsed = JSON.parse(await readFile(receiptPath, 'utf8'));
+  if (parsed.schemaVersion !== RECEIPT_SCHEMA_VERSION || parsed.system !== SYSTEM_NAME) {
+    throw new Error(`Unsupported or foreign receipt at ${receiptPath}`);
+  }
+  return parsed;
+}
+
+export async function writeFileAtomic(targetPath, data) {
+  await mkdir(path.dirname(targetPath), { recursive: true });
+  const tmpPath = `${targetPath}.tmp-${process.pid}-${randomUUID()}`;
+  await writeFile(tmpPath, data);
+  await rename(tmpPath, targetPath);
+}
+
+export async function writeReceipt(receiptPath, receipt) {
+  const payload = `${JSON.stringify(receipt, null, 2)}\n`;
+  await writeFileAtomic(receiptPath, payload);
+}
+
+export function assertNotActProtectedPath(relativePath) {
+  const segments = relativePath.split('/');
+  for (const seg of segments) {
+    if (seg === '.agentic-coding-toolkit' || seg.startsWith('act-')) {
+      throw new Error(`Refusing to modify ACT-owned path: ${relativePath}`);
+    }
+  }
+}
+
+export async function createSnapshot({
+  backupsDir,
+  action,
+  baseDir,
+  previousReceipt,
+  filesToBackup,
+  createdPaths,
+}) {
+  const stamp = new Date().toISOString().replaceAll(':', '-').replaceAll('.', '-');
+  const snapshotId = `${stamp}-${action}-${randomUUID().slice(0, 8)}`;
+  const snapshotDir = path.join(backupsDir, snapshotId);
+  const filesDir = path.join(snapshotDir, 'files');
+
+  await mkdir(filesDir, { recursive: true });
+
+  const backedUp = [];
+  for (const relPath of [...new Set(filesToBackup)].sort()) {
+    const absPath = resolveSafePath(baseDir, relPath);
+    const st = await lstatOrNull(absPath);
+    if (!st) continue;
+    if (st.isSymbolicLink()) {
+      continue;
+    }
+    const content = await readFile(absPath);
+    const dest = path.join(filesDir, relPath);
+    await mkdir(path.dirname(dest), { recursive: true });
+    await writeFile(dest, content);
+    backedUp.push({ path: relPath, sha256: sha256(content) });
+  }
+
+  const manifest = {
+    schemaVersion: 1,
+    snapshotId,
+    action,
+    createdAt: new Date().toISOString(),
+    previousReceipt,
+    backedUp,
+    createdPaths: [...new Set(createdPaths)].sort(),
+  };
+
+  await writeFileAtomic(
+    path.join(snapshotDir, 'snapshot.json'),
+    `${JSON.stringify(manifest, null, 2)}\n`,
+  );
+
+  return { snapshotId, snapshotDir, manifest };
+}
+
+export async function listSnapshots(backupsDir) {
+  const st = await lstatOrNull(backupsDir);
+  if (!st || !st.isDirectory()) return [];
+  const entries = await readdir(backupsDir, { withFileTypes: true });
+  return entries
+    .filter((entry) => entry.isDirectory())
+    .map((entry) => entry.name)
+    .sort()
+    .reverse();
+}
+
+export async function removeEmptyParentDirs(filePath, stopDir) {
+  let current = path.dirname(filePath);
+  const normalizedStop = path.resolve(stopDir);
+  while (
+    current !== normalizedStop &&
+    current.startsWith(`${normalizedStop}${path.sep}`)
+  ) {
+    try {
+      const remaining = await readdir(current);
+      if (remaining.length > 0) break;
+      await rmdir(current);
+      current = path.dirname(current);
+    } catch {
+      break;
+    }
+  }
+}
+
+export async function restoreSnapshot({
+  backupsDir,
+  snapshotId,
+  baseDir,
+  receiptPath,
+  dryRun = false,
+}) {
+  const available = await listSnapshots(backupsDir);
+  if (available.length === 0) {
+    throw new Error(`No backup snapshots found under ${backupsDir}`);
+  }
+  const chosenId = snapshotId ?? available[0];
+  if (!available.includes(chosenId)) {
+    throw new Error(`Snapshot "${chosenId}" not found under ${backupsDir}`);
+  }
+
+  const snapshotDir = path.join(backupsDir, chosenId);
+  const manifest = JSON.parse(
+    await readFile(path.join(snapshotDir, 'snapshot.json'), 'utf8'),
+  );
+
+  const summary = {
+    snapshotId: chosenId,
+    actionRolledBack: manifest.action,
+    removedCreated: [...manifest.createdPaths],
+    restoredFiles: manifest.backedUp.map((item) => item.path),
+    restoredReceipt: Boolean(manifest.previousReceipt),
+    dryRun,
+  };
+
+  if (dryRun) {
+    return summary;
+  }
+
+  // 1. Remove files that were newly created during the rolled-back action
+  for (const relPath of manifest.createdPaths) {
+    assertNotActProtectedPath(relPath);
+    const absPath = resolveSafePath(baseDir, relPath);
+    const st = await lstatOrNull(absPath);
+    if (st && st.isFile() && !st.isSymbolicLink()) {
+      await rm(absPath);
+      await removeEmptyParentDirs(absPath, baseDir);
+    }
+  }
+
+  // 2. Restore exact previous contents of backed-up files
+  for (const item of manifest.backedUp) {
+    assertNotActProtectedPath(item.path);
+    const absTarget = resolveSafePath(baseDir, item.path);
+    const backupFile = path.join(snapshotDir, 'files', item.path);
+    const bytes = await readFile(backupFile);
+    await writeFileAtomic(absTarget, bytes);
+  }
+
+  // 3. Restore previous receipt (or remove receipt if none existed before)
+  if (manifest.previousReceipt) {
+    await writeReceipt(receiptPath, manifest.previousReceipt);
+  } else {
+    const st = await lstatOrNull(receiptPath);
+    if (st && st.isFile() && !st.isSymbolicLink()) {
+      await rm(receiptPath);
+    }
+  }
+
+  return summary;
+}
+
+export async function findBrokenSymlinks(directory) {
+  const broken = [];
+  const rootStat = await lstatOrNull(directory);
+  if (!rootStat) return broken;
+  if (rootStat.isSymbolicLink()) {
+    const targetStat = await statOrNull(directory);
+    if (!targetStat) broken.push(directory);
+    return broken;
+  }
+  if (!rootStat.isDirectory()) return broken;
+
+  async function walk(dir) {
+    const entries = await readdir(dir, { withFileTypes: true });
+    for (const entry of entries) {
+      const full = path.join(dir, entry.name);
+      if (entry.isSymbolicLink()) {
+        const resolved = await statOrNull(full);
+        if (!resolved) broken.push(full);
+      } else if (entry.isDirectory()) {
+        await walk(full);
+      }
+    }
+  }
+
+  await walk(directory);
+  return broken.sort();
+}

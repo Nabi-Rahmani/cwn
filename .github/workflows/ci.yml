@@ -1,0 +1,54 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test-cli:
+    name: CLI & Pack (${{ matrix.os }} · Node ${{ matrix.node }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, ubuntu-latest, windows-latest]
+        node: [20, 22]
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js ${{ matrix.node }}
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+
+      - name: Validate canonical manifest, frontmatter, references & adapters
+        run: npm run validate
+
+      - name: Run automated test suite (including clean-room npm pack smoke tests)
+        run: npm test
+
+      - name: Audit npm pack tarball allowlist
+        shell: bash
+        run: |
+          node -e '
+            const { execFileSync } = require("node:child_process");
+            const npmBin = process.platform === "win32" ? "npm.cmd" : "npm";
+            const raw = execFileSync(npmBin, ["pack", "--dry-run", "--json"], { encoding: "utf8", shell: process.platform === "win32" });
+            const info = JSON.parse(raw)[0];
+            const paths = info.files.map((f) => f.path);
+            const forbidden = paths.filter((p) =>
+              p.startsWith("tests/") ||
+              p.includes("denylist.local") ||
+              p.endsWith(".env") ||
+              p.includes(".git/")
+            );
+            if (forbidden.length > 0) throw new Error("Forbidden files in npm tarball: " + forbidden.join(", "));
+            if (!paths.includes("bin/cwn.mjs")) throw new Error("Missing bin/cwn.mjs in npm tarball");
+            console.log("Tarball hygiene PASS:", { fileCount: paths.length, unpackedSize: info.unpackedSize, size: info.size });
+          '

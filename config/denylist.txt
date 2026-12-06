@@ -1,0 +1,12 @@
+# Portable generic terms forbidden in canonical reusable docs
+# (standards/, agents/, skills/, references/)
+# Add private org or commercial project names in gitignored config/denylist.local.txt.
+AcmePrivateApp
+/Users/
+C:\Users\
+model: sonnet
+model: claude-
+offline-online-architecture.md
+AutoDisposeAsyncNotifier
+valueOrNull
+StateProvider
